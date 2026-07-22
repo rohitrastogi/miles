@@ -1667,6 +1667,12 @@ def get_miles_extra_args_provider(add_custom_arguments=None):
                 help="Subsample a portion of the debug rollout data for faster debugging.",
             )
             parser.add_argument(
+                "--benchmark-output",
+                type=str,
+                default=None,
+                help="Write primary-rank actor step times to this JSON file, excluding the first update as warmup.",
+            )
+            parser.add_argument(
                 "--debug-rollout-only",
                 action="store_true",
                 default=False,

@@ -1,7 +1,10 @@
+import json
 import logging
+import os
 from argparse import Namespace
 from collections.abc import Callable
 from copy import deepcopy
+from pathlib import Path
 
 from miles.utils.metric_utils import compute_rollout_step
 from miles.utils.timer import Timer
@@ -47,8 +50,38 @@ def log_perf_data_raw(
             log_dict["perf/step_time"] = total_time
             log_dict["perf/wait_time_ratio"] = log_dict["perf/train_wait_time"] / total_time
 
+    if "perf/actor_train_time" in log_dict:
+        _write_benchmark_step(args, rollout_id, log_dict["perf/actor_train_time"])
+
     logger.info(f"perf {rollout_id}: {log_dict}")
 
     step = compute_rollout_step(args, rollout_id)
     log_dict["rollout/step"] = step
     tracking.log(args, log_dict, step_key="rollout/step")
+
+
+def _write_benchmark_step(args: Namespace, rollout_id: int, actor_step_seconds: float) -> None:
+    output = getattr(args, "benchmark_output", None)
+    if output is None:
+        return
+
+    path = Path(output)
+    start_rollout_id = getattr(args, "start_rollout_id", None) or 0
+    if rollout_id == start_rollout_id:
+        step_times = []
+    else:
+        step_times = json.loads(path.read_text(encoding="utf-8"))["actor_step_seconds"] if path.exists() else []
+        step_times.append(float(actor_step_seconds))
+
+    _write_json_atomic(path, {"warmup_steps": 1, "actor_step_seconds": step_times})
+
+
+def _write_json_atomic(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_name(f".{path.name}.tmp")
+    with temporary_path.open("w", encoding="utf-8") as file:
+        json.dump(value, file, indent=2)
+        file.write("\n")
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(temporary_path, path)

@@ -149,6 +149,17 @@ def test_recompute_logprobs_via_prefill_flag_is_parsed():
     assert args.recompute_logprobs_via_prefill is True
 
 
+def test_benchmark_output_flag_is_parsed():
+    parser = argparse.ArgumentParser()
+    get_miles_extra_args_provider()(parser)
+
+    assert parser.parse_args(REQUIRED_ARGS).benchmark_output is None
+
+    args = parser.parse_args(["--benchmark-output", "/tmp/benchmark.json"] + REQUIRED_ARGS)
+
+    assert args.benchmark_output == "/tmp/benchmark.json"
+
+
 def test_custom_megatron_post_save_hook_path_is_parsed():
     parser = argparse.ArgumentParser()
     get_miles_extra_args_provider()(parser)
