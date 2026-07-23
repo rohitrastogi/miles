@@ -50,8 +50,13 @@ def log_perf_data_raw(
             log_dict["perf/step_time"] = total_time
             log_dict["perf/wait_time_ratio"] = log_dict["perf/train_wait_time"] / total_time
 
-    if "perf/actor_train_time" in log_dict:
-        _write_benchmark_step(args, rollout_id, log_dict["perf/actor_train_time"])
+    if "perf/actor_train_time" in log_dict and "perf/step_time" in log_dict:
+        _write_benchmark_step(
+            args,
+            rollout_id,
+            actor_step_seconds=log_dict["perf/actor_train_time"],
+            step_seconds=log_dict["perf/step_time"],
+        )
 
     logger.info(f"perf {rollout_id}: {log_dict}")
 
@@ -60,20 +65,31 @@ def log_perf_data_raw(
     tracking.log(args, log_dict, step_key="rollout/step")
 
 
-def _write_benchmark_step(args: Namespace, rollout_id: int, actor_step_seconds: float) -> None:
+def _write_benchmark_step(
+    args: Namespace,
+    rollout_id: int,
+    *,
+    actor_step_seconds: float,
+    step_seconds: float,
+) -> None:
     output = getattr(args, "benchmark_output", None)
     if output is None:
         return
 
     path = Path(output)
     start_rollout_id = getattr(args, "start_rollout_id", None) or 0
-    if rollout_id == start_rollout_id:
-        step_times = []
-    else:
-        step_times = json.loads(path.read_text(encoding="utf-8"))["actor_step_seconds"] if path.exists() else []
-        step_times.append(float(actor_step_seconds))
+    result = {
+        "warmup_steps": 1,
+        "step_seconds": [],
+        "actor_step_seconds": [],
+    }
+    if rollout_id != start_rollout_id:
+        if path.exists():
+            result = json.loads(path.read_text(encoding="utf-8"))
+        result["step_seconds"].append(float(step_seconds))
+        result["actor_step_seconds"].append(float(actor_step_seconds))
 
-    _write_json_atomic(path, {"warmup_steps": 1, "actor_step_seconds": step_times})
+    _write_json_atomic(path, result)
 
 
 def _write_json_atomic(path: Path, value: dict) -> None:

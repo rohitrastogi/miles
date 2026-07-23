@@ -1670,7 +1670,7 @@ def get_miles_extra_args_provider(add_custom_arguments=None):
                 "--benchmark-output",
                 type=str,
                 default=None,
-                help="Write primary-rank actor step times to this JSON file, excluding the first update as warmup.",
+                help="Write primary-rank step and actor-update times to this JSON file, excluding the first update as warmup.",
             )
             parser.add_argument(
                 "--debug-rollout-only",
